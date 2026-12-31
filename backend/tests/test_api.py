@@ -199,6 +199,8 @@ def test_free_provider_answers(client, repo_id, fake_openai):
     assert "empty answer" in ask(client, repo_id, "How does login work?")[-1][1]["message"]
     fake_openai["status"] = 429
     assert "usage limit" in ask(client, repo_id, "How does login work?")[-1][1]["message"]
+    fake_openai["status"] = 503
+    assert "too busy" in ask(client, repo_id, "How does login work?")[-1][1]["message"]
 
 
 def test_answers_can_be_turned_off(client, repo_id, fake_openai):

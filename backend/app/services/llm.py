@@ -123,6 +123,8 @@ def explain(error: Exception, choice: Choice) -> str:
         return f"{name} says the question is too large for its limits. Ask something narrower, or use another provider."
     if status == 429:
         return f"{name}'s usage limit was reached. Wait and ask again, or switch provider in AI settings."
+    if status in (500, 502, 503, 504, 529):
+        return f"{name} is too busy to answer with {choice.model} right now. Try again in a few minutes, or choose another model in AI settings."
     if status:
         return f"{name} returned an error: {message}"
     if isinstance(error, openai.APIConnectionError):
