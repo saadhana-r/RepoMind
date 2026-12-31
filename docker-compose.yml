@@ -1,0 +1,76 @@
+name: repomind
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: repomind-db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # The whole app in a container: docker compose --profile full up -d --build
+  app:
+    build: .
+    profiles: [full]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      REPOMIND_LLM_PROVIDER: ${REPOMIND_LLM_PROVIDER:-}
+      REPOMIND_LLM_MODEL: ${REPOMIND_LLM_MODEL:-}
+      REPOMIND_OLLAMA_URL: ${REPOMIND_OLLAMA_URL:-http://ollama:11434}
+    ports:
+      - "127.0.0.1:${REPOMIND_PORT:-8000}:8000"
+    volumes:
+      - models:/models
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  # Optional local model, so answers need no account: .\start.cmd -LocalAI
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [local-ai]
+    restart: unless-stopped
+    environment:
+      OLLAMA_CONTEXT_LENGTH: 8192
+      OLLAMA_KEEP_ALIVE: 10m
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 60s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 2s
+
+volumes:
+  postgres_data:
+  models:
+  ollama:
